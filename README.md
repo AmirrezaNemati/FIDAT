@@ -4,17 +4,17 @@
 
 FIDAT is an open-source desktop application for evaluating furrow irrigation and selecting a furrow length that maximizes application efficiency among feasible designs. It uses field measurements to estimate infiltration, plot advance and recession curves, and compare existing and optimized conditions.
 
-**Development environment:** The developer reports that FIDAT was developed and tested with Python 3.15. The interface uses PyQt5.
+**Tested environment:** Windows 10, Python 3.12.3, and PyQt5.
 
 ## Installation
 
-### Windows
+### Windows: run from source
 
-1. Install standard 64-bit Python with the `py` launcher. Download and extract the repository into a new folder.
+1. Install 64-bit Python 3.12 with the `py` launcher. Download and extract the repository into a new folder.
 2. Run `INSTALL_WINDOWS.bat` once while connected to the internet.
 3. Double-click `RUN_FIDAT.bat` to open FIDAT.
 
-The installer looks for Python 3.15 first, then 3.14 through 3.11. It reuses an existing `.venv`. To check the version actually installed, run `.venv\Scripts\python.exe --version` from the project folder.
+The setup script uses Python 3.12 for new environments. It reuses an existing `.venv`. To check the version actually installed, run `.venv\Scripts\python.exe --version` from the project folder.
 
 ### Manual setup
 

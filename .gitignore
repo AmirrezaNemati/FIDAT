@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+/FIDAT_test_log.txt
+/*checks.txt
+/profiles.txt
+/plots.txt
+/SCS_*.png
+/tail-*.png
+/sample-profiles.pdf
+/sample-sensitivity.csv
