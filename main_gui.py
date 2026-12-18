@@ -1,3 +1,5 @@
+# FIDAT | Programmer: Amirreza Nemati Mansour
+from exports import destinations, write_export
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QTabWidget, QPushButton, QLineEdit, QLabel,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -8,10 +10,11 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap, QFont, QIcon
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 import scipy as sp
 
-from calculations import Calculations
+from scenarios import Calculations
+from inputs import load_data
 from plotting import Plotting
 import os
 from PyQt5.QtWidgets import QDialog, QLabel, QVBoxLayout, QHeaderView
@@ -49,8 +52,8 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
 
         self.tab_widget.addTab(self.tab1, "Data")
         self.tab_widget.addTab(self.tab5, "Parameters Estimation")
-        self.tab_widget.addTab(self.tab2, "Exist Condition")
-        self.tab_widget.addTab(self.tab3, "Optimized Condition")
+        self.tab_widget.addTab(self.tab2, "Existing Conditions")
+        self.tab_widget.addTab(self.tab3, "Optimized Conditions")
         self.tab_widget.addTab(self.tab4, "Optimization table")
 
         self.main_layout = QVBoxLayout(self.central_widget)
@@ -70,6 +73,15 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.setup_menu()
 
         self.about_widget = None
+        self.table.itemChanged.connect(self.invalidate_results)
+        for k in 'NSQWI':
+            getattr(self,'input'+k+'_data').textChanged.connect(self.invalidate_results)
+        for button in self.radio_group.findChildren(QRadioButton):
+            button.toggled.connect(self.invalidate_results)
+        self.min_length.valueChanged.connect(self.invalidate_results)
+        self.max_length.valueChanged.connect(self.invalidate_results)
+        self.invalidate_results()
+        self.statusBar().showMessage('Load a five-column file and enter positive field parameters.')
 
     def setup_menu(self):
         menu_bar = QMenuBar(self)
@@ -86,12 +98,12 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         menu_bar.addAction(help_action)
 
     def show_about_dialog(self):
-        # نمایش Splash Screen
+        # Show the splash screen
         pixmap__ = QtGui.QPixmap("resources/icons/loading.png")
         splash = QtWidgets.QSplashScreen(pixmap__)
         splash.setWindowIcon(QIcon("resources/icons/furrow_icon.ico"))
         splash.show()
-        QtWidgets.QApplication.processEvents()  # به‌روزرسانی فوری رابط کاربری
+        QtWidgets.QApplication.processEvents()  # Refresh the interface immediately
 
         if not hasattr(self, "about_widget") or not self.about_widget:
             self.about_widget = QWidget()
@@ -108,11 +120,11 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
 
             logo = QLabel()
             pixmap = QPixmap("resources/images/furrow_irrigation__.jpg")
-            # تنظیم اندازه QLabel
-            logo.setFixedSize(900, 232)  # اندازه دلخواه (عرض، ارتفاع)
-            # مقیاس‌دهی تصویر برای تطبیق با QLabel
+            # Set the label size
+            logo.setFixedSize(900, 232)  # Width and height in pixels
+            # Scale the image to fit the label
             logo.setPixmap(pixmap.scaled(logo.size(), Qt.KeepAspectRatio))
-            logo.setScaledContents(True)  # فعال کردن مقیاس‌دهی محتوای QLabel
+            logo.setScaledContents(True)  # Enable scaled label contents
 
             right_spacer = QLabel()
 
@@ -123,7 +135,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
             layout.addLayout(horizontal_layout)
 
             text_browser = QTextBrowser()
-            # محتوای HTML
+            # HTML content
             html_content = """
             <!DOCTYPE html>
             <html>
@@ -180,7 +192,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
             </body>
             </html>
             """
-            # تنظیم محتوای HTML در QTextBrowser
+            # Display the HTML in the text browser
             text_browser.setHtml(html_content)
             layout.addWidget(text_browser)
 
@@ -229,6 +241,25 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.inputs_layout.addWidget(self.inputI_data, 1, 3)
         self.inputs_layout.addWidget(self.label_Q, 2, 0)
         self.inputs_layout.addWidget(self.inputQ_data, 2, 1)
+        self.tail_pct = QtWidgets.QDoubleSpinBox()
+        self.tail_pct.setRange(1,200)
+        self.tail_pct.setValue(100)
+        self.tail_pct.setSuffix(' %')
+        self.tail_pct.setToolTip('Tail depth as % of requirement: 80 = 20% deficit, 100 = full, 120 = 20% excess. Not a field average.')
+        self.tail_label = QLabel('Tail target: full')
+        self.inputs_layout.addWidget(self.tail_label,2,2)
+        self.inputs_layout.addWidget(self.tail_pct,2,3)
+        self.tail_pct.valueChanged.connect(self.target_changed)
+        self.min_length = QtWidgets.QSpinBox()
+        self.max_length = QtWidgets.QSpinBox()
+        for spin, value in [(self.min_length,3),(self.max_length,999)]:
+            spin.setRange(3,5000)
+            spin.setValue(value)
+            spin.setSuffix(' m')
+        self.inputs_layout.addWidget(QLabel('Search minimum (1 m step) :'),3,0)
+        self.inputs_layout.addWidget(self.min_length,3,1)
+        self.inputs_layout.addWidget(QLabel('Search maximum :'),3,2)
+        self.inputs_layout.addWidget(self.max_length,3,3)
 
         # Table
         self.table = QTableWidget()
@@ -288,6 +319,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.editBox_Dpr = QLineEdit('0')
         self.editBox_Dpr.setReadOnly(True)
         self.editBox_tco = QLineEdit('0')
+        self.editBox_tco.setReadOnly(True)
 
         self.label_Vn = QLabel('Vn :')
         self.label_Vdp = QLabel('Vdp :')
@@ -298,6 +330,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.label_Twr = QLabel('TWR :')
         self.label_Dpr = QLabel('DPR :')
         self.label_tco = QLabel('Tco :')
+        self.label_tco.setToolTip('Calculated cutoff for the selected tail target (red line)')
 
         # Arrange in grid
         self.tab2_layout.addWidget(self.label_Vn, 0, 0)
@@ -318,23 +351,46 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.tab2_layout.addWidget(self.editBox_Dpr, 3, 3)
         self.tab2_layout.addWidget(self.label_tco,4,0)
         self.tab2_layout.addWidget(self.editBox_tco,4,1)
+        self.editBox_Wse = QLineEdit('0')
+        self.editBox_Wse.setReadOnly(True)
+        self.editBox_Wse.setToolTip('Water storage efficiency: beneficial storage / full required volume (%)')
+        self.tab2_layout.addWidget(QLabel('WSE :'),4,2)
+        self.tab2_layout.addWidget(self.editBox_Wse,4,3)
 
         
 
         # Plot area
-        self.figure_tab2 = plt.figure()
+        self.figure_advance = plt.figure(constrained_layout=True)
+        self.canvas_advance = FigureCanvas(self.figure_advance)
+        self.save_advance_button = QPushButton('Save Advance / Recession')
+        self.save_advance_button.clicked.connect(lambda: self.save_figure(self.figure_advance))
+        self.figure_tab2 = plt.figure(constrained_layout=True)
         self.canvas_tab2 = FigureCanvas(self.figure_tab2)
 
-        # دکمه ذخیره نمودار
-        self.save_fig2_button = QPushButton("Save Figure")
+        # Save the depth profile
+        self.save_fig2_button = QPushButton('Save Depth Profile')
         self.save_fig2_button.clicked.connect(lambda: self.save_figure(self.figure_tab2))
 
-        # Layout for plot and button
-        plot_layout = QVBoxLayout()
-        plot_layout.addWidget(self.canvas_tab2)
-        plot_layout.addWidget(self.save_fig2_button, alignment=Qt.AlignRight)
-
-        self.tab2_layout.addLayout(plot_layout, 5, 0, 1, 4)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        panel = QWidget()
+        plot_layout = QVBoxLayout(panel)
+        plot_layout.setContentsMargins(0, 0, 0, 0)
+        self.canvas_advance.setMinimumSize(750, 290)
+        self.canvas_advance.setToolTip('The gray line assumes field cutoff at inlet recession.\n'
+                                       'The red line is the calculated cutoff used in the depth profile.\n'
+                                       'The green arrow shows the required duration after water reaches the tail.')
+        self.canvas_tab2.setMinimumSize(650, 225)
+        plot_layout.addWidget(self.canvas_advance, 6)
+        plot_layout.addWidget(self.canvas_tab2, 5)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(self.save_advance_button)
+        buttons.addWidget(self.save_fig2_button)
+        plot_layout.addLayout(buttons)
+        scroll.setWidget(panel)
+        self.tab2_layout.addWidget(scroll, 5, 0, 1, 4)
+        self.tab2_layout.setRowStretch(5, 1)
 
     def setup_tab3(self):
         self.tab3_layout = QGridLayout()
@@ -397,16 +453,19 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.length_optim_label = QLabel('')
         self.length_optim_value = QLabel('')
         self.length_optim_unit = QLabel('')
-        self.tab3_layout.addWidget(self.length_optim_label, 4, 3)
-        self.tab3_layout.addWidget(self.length_optim_value, 4, 3)
-        self.tab3_layout.addWidget(self.length_optim_unit, 4, 3)
+        self.editBox_Wse2 = QLineEdit('0')
+        self.editBox_Wse2.setReadOnly(True)
+        self.editBox_Wse2.setToolTip(self.editBox_Wse.toolTip())
+        self.tab3_layout.addWidget(QLabel('WSE :'),4,2)
+        self.tab3_layout.addWidget(self.editBox_Wse2,4,3)
+        self.tab3_layout.addWidget(self.length_optim_value,5,0,1,4)
 
         # Plots
-        self.figure_AE_tab3 = plt.figure()
+        self.figure_AE_tab3 = plt.figure(constrained_layout=True)
         self.canvas_AE_tab3 = FigureCanvas(self.figure_AE_tab3)
-        self.figure_CU_tab3 = plt.figure()
+        self.figure_CU_tab3 = plt.figure(constrained_layout=True)
         self.canvas_CU_tab3 = FigureCanvas(self.figure_CU_tab3)
-        self.figure_TWR_tab3 = plt.figure()
+        self.figure_TWR_tab3 = plt.figure(constrained_layout=True)
         self.canvas_TWR_tab3 = FigureCanvas(self.figure_TWR_tab3)
         
 
@@ -437,8 +496,8 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         plots_layout_bottom.addWidget(self.canvas_TWR_tab3)
         plots_layout_bottom.addWidget(self.save_figTWR_button, alignment=Qt.AlignRight)
 
-        self.tab3_layout.addLayout(plots_layout_top, 5, 0, 1, 4)
-        self.tab3_layout.addLayout(plots_layout_bottom, 6, 0, 1, 4)
+        self.tab3_layout.addLayout(plots_layout_top, 6, 0, 1, 4)
+        self.tab3_layout.addLayout(plots_layout_bottom, 7, 0, 1, 4)
 
     def setup_tab4(self):
         self.tab4_layout = QVBoxLayout()
@@ -448,10 +507,11 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
 
         # Output data button
         self.output_data_button = QPushButton('Output data')
+        self.output_data_button.setToolTip('Export results, inputs and field data as an Excel workbook or three CSV files.')
         self.output_data_button.setEnabled(False)
         self.table1 = QTableWidget()
-        self.table1.setColumnCount(9)
-        self.table1.setHorizontalHeaderLabels(['X (m)', 'Vn (m3)', 'Vdp (m3)', 'Vin (m3)', 'Vr (m3)', 'CU (%)', 'AE (%)', 'TWR (%)', 'DPR (%)'])
+        self.table1.setColumnCount(10)
+        self.table1.setHorizontalHeaderLabels(['X (m)', 'Vn (m3)', 'Vdp (m3)', 'Vin (m3)', 'Vr (m3)', 'CU (%)', 'AE (%)', 'TWR (%)', 'DPR (%)', 'WSE (%)'])
         self.table1.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table1.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         header = self.table1.horizontalHeader()
@@ -581,7 +641,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
 
 
         # Walker Method
-        self.group_walker_method = QGroupBox('Walker Method')
+        self.group_walker_method = QGroupBox('Advance and recession parameters')
         self.group_walker_method.setWindowIcon(QIcon("resources/icons/furrow_icon.ico"))
         self.walker_layout = QGridLayout()
         self.label_P_walker = QLabel('P :')
@@ -610,47 +670,59 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.tab5_layout.addWidget(self.group_model_error, 3, 0)
         self.tab5_layout.addWidget(self.group_walker_method, 3, 1)
 
+    def invalidate_results(self, *_):
+        self.output_data_button.setEnabled(False)
+        self.table1.setRowCount(0)
+        self.calculations = Calculations(self)
+        for tab in (self.tab2, self.tab3, self.tab5):
+            for field in tab.findChildren(QLineEdit):
+                field.clear()
+        self.text_Atn.clear()
+        self.text_Atn.setStyleSheet('')
+        self.length_optim_value.clear()
+        self.length_optim_value.setStyleSheet('')
+        for key in ('advance','tab2','AE_tab3','CU_tab3','TWR_tab3'):
+            fig = getattr(self,'figure_'+key)
+            if fig.axes:
+                fig.clear()
+                getattr(self,'canvas_'+key).draw_idle()
+        for button in (self.save_advance_button,self.save_fig2_button,self.save_figAE_button,self.save_figCU_button,self.save_figTWR_button):
+            button.setEnabled(False)
+        self.statusBar().showMessage('Inputs changed. Click Calculate to obtain new results.')
+
     def input_data_clicked(self):
-        n_data = float(self.inputN_data.text())
-        s_data = float(self.inputS_data.text())
-        q_data1 = float(self.inputQ_data.text())
-        W = float(self.inputW_data.text())
-        I_Inff = float(self.inputI_data.text())
-        if n_data == 0 or s_data == 0 or q_data1 == 0 or W == 0 or I_Inff == 0:
-            QMessageBox.critical(self, 'Attention', 'Please determine the variables.')
-            return
         options = QFileDialog.Options()
         filename, _ = QFileDialog.getOpenFileName(
             self, "Select file to Read", "", "Text Files (*.txt *.dat *.TXT);;Excel Files (*.xls *.xlsx *.csv)", options=options)
         if filename:
             try:
-                import pandas as pd
-                if filename.lower().endswith(('.xls', '.xlsx')):
-                    data = pd.read_excel(filename, header=None).values
-                elif filename.lower().endswith('.csv'):
-                    data = pd.read_csv(filename, header=None).values
-                else:
-                    data = np.loadtxt(filename)
-                # Set data into the table
-                self.table.setRowCount(data.shape[0])
-                self.table.setColumnCount(data.shape[1])
-                for i in range(data.shape[0]):
-                    for j in range(data.shape[1]):
-                        item = QTableWidgetItem(str(data[i, j]))
-                        self.table.setItem(i, j, item)
-                # Enable 'Calculate' button if data is loaded and inputs are valid
-                if n_data > 0 and s_data > 0 and q_data1 > 0 and W > 0 and I_Inff > 0:
-                    self.calc_data_button.setEnabled(True)
+                data = load_data(filename)
+                self.invalidate_results()
+                self.table.blockSignals(True)
+                try:
+                    self.table.setRowCount(len(data))
+                    for i,row in enumerate(data):
+                        for j,value in enumerate(row):
+                            self.table.setItem(i,j,QTableWidgetItem(str(value)))
+                finally:
+                    self.table.blockSignals(False)
+                self.calc_data_button.setEnabled(True)
+                self.statusBar().showMessage(f'{os.path.basename(filename)}: {len(data)} rows loaded. Check inputs and calculate.')
             except Exception as e:
                 QMessageBox.critical(self, 'Error', f'Failed to load data: {str(e)}')
 
     def clear_data_clicked(self):
         self.table.setRowCount(0)
+        self.min_length.setValue(3)
+        self.max_length.setValue(999)
+        self.invalidate_results()
         self.inputN_data.setText('0')
         self.inputP_data.setText('0')
         self.inputQ_data.setText('0')
         self.inputW_data.setText('0')
         self.inputI_data.setText('0')
+        self.tail_pct.setValue(100)
+        self.statusBar().clearMessage()
         self.inputS_data.setText('0')
         # Clear tab2
         self.editBox_Vn.setText('0')
@@ -661,7 +733,11 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.editBox_Ae.setText('0')
         self.editBox_Twr.setText('0')
         self.editBox_Dpr.setText('0')
+        self.editBox_Wse.setText('0')
+        self.editBox_Wse2.setText('0')
         self.text_Atn.setText('')
+        self.figure_advance.clear()
+        self.canvas_advance.draw()
         self.figure_tab2.clear()
         self.canvas_tab2.draw()
         # Clear tab3
@@ -707,30 +783,48 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
         self.editBox_Rmse.setText('0')
         QMessageBox.information(self, 'Message', 'Data cleared.')
 
+    def target_changed(self, pct):
+        label = 'full' if pct==100 else ('deficit' if pct<100 else 'excess')
+        self.tail_label.setText('Tail target: '+label)
+        self.invalidate_results()
+
     def calc_data_clicked(self):
-        self.calculations.perform_calculations()
-        # پس از رسم نمودار، از tight_layout استفاده می‌کنیم
-        for fig in [self.figure_tab2, self.figure_AE_tab3, self.figure_CU_tab3, self.figure_TWR_tab3]:
-            fig.tight_layout()
+        self.invalidate_results()
+        self.statusBar().showMessage('Results invalid until calculation succeeds.')
+        try:
+            self.calculations.search_min = self.min_length.value()
+            self.calculations.search_max = self.max_length.value()
+            self.calculations.perform_calculations()
+        except (ValueError, ArithmeticError, RuntimeError, IndexError, TypeError) as exc:
+            self.statusBar().showMessage('No optimized result: '+str(exc))
+            QMessageBox.critical(self,'Scenario error',str(exc))
+            return
+        for button in (self.save_advance_button,self.save_fig2_button,self.save_figAE_button,self.save_figCU_button,self.save_figTWR_button):
+            button.setEnabled(True)
+        # Let constrained_layout reserve space for x labels on every resize.
+        self.canvas_advance.draw()
         self.canvas_tab2.draw()
         self.canvas_AE_tab3.draw()
         self.canvas_CU_tab3.draw()
         self.canvas_TWR_tab3.draw()
 
     def output_data_clicked(self):
-        options = QFileDialog.Options()
-        filename, _ = QFileDialog.getSaveFileName(
-            self, "Select file to Save", "", "CSV Files (*.csv)", options=options)
-        if filename:
-            data = self.calculations.optimization_output
-            try:
-                import pandas as pd
-                df = pd.DataFrame(data, columns=['X', 'Vn', 'Vdp', 'Vin', 'Vr', 'CU', 'AE', 'TWR', 'DPR'])
-                if filename.lower().endswith('.csv'):
-                    df.to_csv(filename, index=False)
-                QMessageBox.information(self, 'Success', 'Data saved successfully.')
-            except Exception as e:
-                QMessageBox.critical(self, 'Error', f'Failed to save data: {str(e)}')
+        filename, selected = QFileDialog.getSaveFileName(
+            self, 'Export inputs and optimization results', '',
+            'Excel Workbook (*.xlsx);;CSV Files (*.csv)')
+        if not filename:
+            return
+        try:
+            paths = destinations(filename, selected)
+            existing = [str(p) for p in paths if p.exists() and str(p) != filename]
+            if existing and QMessageBox.question(
+                    self, 'Replace files?', 'Replace these existing files?\n' + '\n'.join(existing),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+            write_export(self.calculations, paths)
+            QMessageBox.information(self, 'Success', 'Saved:\n' + '\n'.join(map(str, paths)))
+        except Exception as e:
+            QMessageBox.critical(self, 'Error', f'Failed to save data: {e}')
 
     def save_figure(self, figure):
         options = QFileDialog.Options()
@@ -741,29 +835,11 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
             QMessageBox.information(self, 'Success', 'Figure saved successfully.')
 
     def open_help_pdf(self):
-        # مسیر فایل PDF
-        pdf_path = r"resources\pdf_help\English.pdf"
-
-        if os.path.exists(pdf_path):
-            # نمایش Splash Screen
-            pixmap__ = QtGui.QPixmap("resources/icons/loading.png")
-            splash = QtWidgets.QSplashScreen(pixmap__)
-            splash.setWindowIcon(QIcon("resources/icons/furrow_icon.ico"))
-            splash.show()
-            QtWidgets.QApplication.processEvents()
-
-            def open_pdf():
-                try:
-                    os.startfile(pdf_path)
-                except Exception as e:
-                    QMessageBox.critical(self, "Error", f"Unable to open the help file: {e}")
-                finally:
-                    splash.close()
-
-            threading.Thread(target=open_pdf, daemon=True).start()
-
-        else:
-            QMessageBox.critical(self, "Error", "Help file not found.")
+        # Path to the PDF manual
+        from PyQt5.QtCore import QUrl
+        pdf_path = os.path.abspath(os.path.join('resources','pdf_help','English.pdf'))
+        if not os.path.isfile(pdf_path) or not QtGui.QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_path)):
+            QMessageBox.critical(self, 'Error', 'Unable to open resources/pdf_help/English.pdf.')
 
 
 if __name__ == "__main__":

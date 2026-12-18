@@ -1,66 +1,74 @@
-# FIDAT: Furrow Irrigation Design and Assessment Tool
+# FIDAT — Furrow Irrigation Design and Assessment Tool
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/AmirrezaNemati/FIDAT/graphs/commit-activity)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 
-**FIDAT (Version 1.0)** is comprehensive software designed for the analysis of field conditions, calculation of irrigation efficiency, and optimal design of furrow irrigation systems. Developed using **Python** and **PyQt5**, it bridges the gap between complex hydraulic models and user-friendly application.
+FIDAT is an open-source desktop application for evaluating furrow irrigation and selecting a furrow length that maximizes application efficiency among feasible designs. It uses field measurements to estimate infiltration, plot advance and recession curves, and compare existing and optimized conditions.
 
-## 🚀 Key Features
+**Development environment:** The developer reports that FIDAT was developed and tested with Python 3.15. The interface uses PyQt5.
 
-* **🌊 Real-time Efficiency Assessment:** Takes critical inputs: Furrow width, Net infiltration rate, Manning's roughness coefficient, Land slope, and Input flow.
-    * Analyzes parameters to calculate the current **Application Efficiency (Ea)** of the farm instantly.
+## Installation
 
-* **📏 Optimal Design:** * Leverages field data and infiltration equations (Kostiakov, Kostiakov-Lewis, Philip).
-    * Determines the **Optimal Furrow Length** that maximizes water use efficiency and minimizes deep percolation/runoff losses.
+### Windows
 
-* **📊 Visualization:** * Generates automated plots for advance/recession curves using Matplotlib.
+1. Install standard 64-bit Python with the `py` launcher. Download and extract the repository into a new folder.
+2. Run `INSTALL_WINDOWS.bat` once while connected to the internet.
+3. Double-click `RUN_FIDAT.bat` to open FIDAT.
 
-## 📸 Interface Gallery
+The installer looks for Python 3.15 first, then 3.14 through 3.11. It reuses an existing `.venv`. To check the version actually installed, run `.venv\Scripts\python.exe --version` from the project folder.
 
-### 1. Optimal Design & Visualization
-The software automatically calculates the optimal furrow length (highlighted in yellow) and visualizes Advance/Recession curves alongside Efficiency distribution.
+### Manual setup
 
-<p align="center">
-  <img src="resources/images/optimization_result_.png" alt="Optimization Result" width="800">
-</p>
+From the project folder, with a Python virtual environment activated, run:
 
-### 2. Data Entry & Model Selection
-Users can input field parameters and select from various infiltration models (Kostiakov-Lewis, Philip, SCS, etc.) for precise calibration.
+```bash
+python -m pip install -r requirements.txt
+python main.py
+```
 
-<p align="center">
-  <img src="resources/images/data_entry.png" alt="Data Entry Interface" width="800">
-</p>
+## Try the sample data
 
-## 🛠️ Installation & Usage
+### 1. Data
 
-1.  **Clone the repository:**
-    ```bash
-    git clone [https://github.com/AmirrezaNemati/FIDAT.git](https://github.com/AmirrezaNemati/FIDAT.git)
-    ```
-2.  **Install dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-3.  **Run the application:**
-    ```bash
-    python main.py
-    ```
+Click **Input data** and open [sample_data_1.TXT](sample_data/sample_data_1.TXT). Choose Kostiakov–Lewis, Kostiakov, Philip, or SCS. To reproduce the example, use the values shown below and click **Calculate**.
 
-## 🔗 Citation
+![Field measurements, infiltration models and search limits](resources/images/data-entry.webp)
 
-This software is developed as part of a research project. If you use FIDAT, please refer to:
+### 2. Parameters Estimation
 
-> **Nemati Mansour, A.**, Raoof, M., & Ostad-Ali-Askari, K. (Under Review). *Introduction and Validation of FIDAT Software for Irrigation Systems Analysis*. Submitted to Scientific Reports.
+Review the fitted coefficients, relative error (RE), and root mean square error (RMSE) for the selected model.
 
-## 👨‍💻 Developer Information
+![Kostiakov–Lewis coefficients and model errors](resources/images/parameter-estimation.webp)
 
-* **Developer:** Amirreza Nemati Mansour
-    * 📧 Email: [amirreza.nemati@ut.ac.ir](mailto:amirreza.nemati@ut.ac.ir)
-    * 🔗 [GitHub Profile](https://github.com/AmirrezaNemati)
+### 3. Existing Conditions
 
-* **Supervisor:** Dr. Majid Raoof
-    * 📧 Email: [majidraoof2000@gmail.com](mailto:majidraoof2000@gmail.com)
+Compare measured and fitted advance and recession times. The gray dashed line assumes that field cutoff coincides with inlet recession. Check this assumption against your field records. The red line marks the calculated cutoff used for the depth profile. The green arrow shows the required opportunity time at the tail, not the observed duration.
 
----
-Licensed under the [MIT License](LICENSE).
+![Advance and recession curves and infiltration depth along the existing furrow](resources/images/existing-conditions.webp)
+
+### 4. Optimized Conditions
+
+Compare application efficiency (AE), uniformity (CU), tailwater runoff (TWR), and deep percolation (DPR) across furrow lengths. In this example, the best feasible length is 150 m. The yellow warning indicates that the model extrapolates beyond the measured data. Verify such estimates before applying them in the field.
+
+![Performance curves and extrapolation warning for the selected design](resources/images/optimized-conditions.webp)
+
+### 5. Optimization table
+
+Select **Output data** to export the input parameters, field measurements, and feasible designs. Excel creates one workbook with three sheets. CSV creates three files; keep them together. Remove the header before reimporting exported field measurements. A value of `-1` marks missing data blocks.
+
+![Feasible designs and water storage efficiency (WSE) with the 150 m row selected](resources/images/optimization-table.webp)
+
+## Citation
+
+If you use FIDAT in your research, please cite the associated manuscript:
+
+> Nemati Mansour, A., Raoof, M., & Ostad-Ali-Askari, K. *Introduction and Validation of FIDAT Software for Irrigation Systems Analysis: A Case Study of Babolan Farm*. Submitted to **Agrosystems, Geosciences & Environment**.
+
+## Contact
+
+- **Developer:** [Amirreza Nemati Mansour](https://github.com/AmirrezaNemati) — [amirreza.nemati@ut.ac.ir](mailto:amirreza.nemati@ut.ac.ir)
+- **Supervisor:** Dr. Majid Raoof — [majidraoof2000@gmail.com](mailto:majidraoof2000@gmail.com)
+- **Corresponding Author (Manuscript):** Dr. Kaveh Ostad-Ali-Askari — [ostadaliaskari.k@of.iut.ac.ir](mailto:ostadaliaskari.k@of.iut.ac.ir)
+
+## License
+
+[GNU General Public License, version 3](LICENSE)
