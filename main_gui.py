@@ -178,7 +178,7 @@ class SurfaceIrrigationSystemDesign(QMainWindow):
             </head>
             <body>
                 <div class="container">
-                    <h1>Furrow Irrigation Design and Assessment Tool (FIDAT) - Version 1.0</h1>
+                    <h1>Furrow Irrigation Design and Assessment Tool (FIDAT) - Version 1.1.0</h1>
                     <p>This software provides comprehensive analysis of field conditions, calculating irrigation efficiency and assisting in the design of optimized furrow irrigation systems.</p>
                     <h2>Developer</h2>
                     <p>Amirreza Nemati Mansour</p>
