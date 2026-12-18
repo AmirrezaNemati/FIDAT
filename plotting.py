@@ -1,3 +1,4 @@
+# FIDAT | Programmer: Amirreza Nemati Mansour
 # plotting.py
 # This file contains the methods for plotting
 
